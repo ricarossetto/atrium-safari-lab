@@ -19,7 +19,7 @@ permissions:
 jobs:
   desktop:
     if: ${{ inputs.job == 'all' || inputs.job == 'desktop' }}
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -45,7 +45,7 @@ jobs:
 
   ios:
     if: ${{ inputs.job == 'all' || inputs.job == 'ios' }}
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
