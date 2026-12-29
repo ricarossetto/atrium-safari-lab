@@ -1,0 +1,33 @@
+name: atrium-sim-live
+
+on:
+  workflow_dispatch:
+    inputs:
+      duration_minutes:
+        description: 'Minutos que o iOS Simulator fica no ar no navegador (1-20)'
+        required: false
+        default: '10'
+
+permissions:
+  contents: read
+
+jobs:
+  live-ios-simulator:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Exibir iOS Simulator no navegador (Simpod + Caddy basic auth + cloudflared)
+        env:
+          LAB_PASSWORD: ${{ secrets.LAB_PASSWORD }}
+          DURATION_MINUTES: ${{ inputs.duration_minutes }}
+        run: |
+          set -o pipefail
+          bash scripts/ios-sim-live.sh 2>&1 | tee /tmp/atrium-sim-live.out
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-sim-live-evidence
+          path: results/
+          retention-days: 7
