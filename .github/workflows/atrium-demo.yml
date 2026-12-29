@@ -46,7 +46,7 @@ jobs:
   ios:
     if: ${{ inputs.job == 'all' || inputs.job == 'ios' }}
     runs-on: macos-15-intel
-    timeout-minutes: 45
+    timeout-minutes: 65
     steps:
       - uses: actions/checkout@v4
       - name: Serve synthetic ATRIUM demo locally

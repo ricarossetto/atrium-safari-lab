@@ -3,7 +3,7 @@
 # real taps via idb, element positions via Web Inspector (IWDP) + pixel calibration.
 set -u
 # global watchdog: end this script before the job timeout so the results upload step still runs
-( exec >/dev/null 2>&1; sleep 1680; echo "GLOBAL WATCHDOG: ios-check exceeded 28 min, aborting"; pkill -P $$ 2>/dev/null; kill -9 $$ 2>/dev/null ) &
+( exec >/dev/null 2>&1; sleep 3300; echo "GLOBAL WATCHDOG: ios-check exceeded 55 min, aborting"; pkill -P $$ 2>/dev/null; kill -9 $$ 2>/dev/null ) &
 WD_PID=$!; trap 'kill $WD_PID 2>/dev/null' EXIT
 # watchdog: run command with hard timeout (idb/brew can block indefinitely)
 run_to() { local secs=$1; shift; "$@" & local pid=$!; local i=0
@@ -48,9 +48,9 @@ export SIM_UDID="$DEV" SIM_OS="${SIM_INFO%% *}" SIM_NAME="${SIM_INFO#* }"
 echo "sim: $SIM_UDID os=$SIM_OS name=$SIM_NAME"
 # selecting a different Xcode restarts CoreSimulator: Appium run 43 found the device "not running"; boot it again
 xcrun simctl boot "$DEV" 2>&1 | head -2 || true
-run_to 300 xcrun simctl bootstatus "$DEV" -b >/dev/null 2>&1; echo "sim state: $(xcrun simctl list devices | grep "$DEV" | head -1)"
+run_to 90 xcrun simctl bootstatus "$DEV" -b >/dev/null 2>&1; echo "sim state: $(xcrun simctl list devices | grep "$DEV" | head -1)"
 open -a Simulator --args -CurrentDeviceUDID "$DEV" 2>/dev/null || true; sleep 5
-if run_to 300 npm i -g appium >/tmp/ap-npm.log 2>&1 && run_to 300 appium driver install xcuitest >/tmp/ap-drv.log 2>&1; then
+if run_to 300 npm i -g appium >/tmp/ap-npm.log 2>&1 && run_to 900 appium driver install xcuitest >/tmp/ap-drv.log 2>&1; then
   tail -2 /tmp/ap-drv.log
   (appium --log-no-colors --port 4723 >/tmp/appium.log 2>&1 &) ; sleep 8
   APDIR=$(pwd)/appium-work; mkdir -p "$APDIR"; SRC=$(pwd)

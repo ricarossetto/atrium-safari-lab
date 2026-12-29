@@ -161,8 +161,14 @@
   .badge-done { background: var(--ok-soft); color: var(--ok); }
   .task-meta { color: var(--muted); font-size: 12px; margin-top: 5px; }
   .empty { color: var(--muted); font-size: 13px; padding: 12px 0; display: none; }
-  .chart-box { border: 1px solid var(--line); border-radius: 10px; padding: 8px; background: #fcfdfe; }
-  #atrium-chart { display: block; width: 100%; height: auto; border-radius: 6px; }
+  .chart-box { border: 1px solid var(--line); border-radius: 10px; padding: 12px; background: #fcfdfe; }
+  .chart-cols { display: flex; justify-content: space-around; align-items: flex-end; gap: 8px; height: 170px; border-bottom: 1px solid var(--line); padding: 6px 4px 0; }
+  .chart-col { display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; justify-content: flex-end; flex: 1; min-width: 0; }
+  .chart-bars { display: flex; align-items: flex-end; gap: 4px; height: 140px; }
+  .bar { display: block; width: 16px; border-radius: 3px 3px 0 0; }
+  .bar-tasks { background: #0f5c4d; }
+  .bar-due { background: #e9b949; }
+  .chart-day { font-size: 12px; color: var(--muted); }
   .chart-legend { display: flex; gap: 14px; flex-wrap: wrap; color: var(--muted); font-size: 12px; margin-top: 10px; }
   .legend-dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
   .pub-list { display: grid; gap: 8px; margin-top: 10px; }
@@ -292,7 +298,13 @@
           <h2>Prazos da semana</h2>
         </div>
         <div class="chart-box">
-          <canvas id="atrium-chart" width="520" height="190" aria-label="Gráfico fictício de prazos por dia"></canvas>
+          <div class="chart-cols" id="deadline-chart" role="img" aria-label="Gráfico fictício de prazos por dia">
+            <div class="chart-col"><div class="chart-bars"><span class="bar bar-tasks" style="height:83%"></span><span class="bar bar-due" style="height:33%"></span></div><span class="chart-day">Seg</span></div>
+            <div class="chart-col"><div class="chart-bars"><span class="bar bar-tasks" style="height:50%"></span><span class="bar bar-due" style="height:67%"></span></div><span class="chart-day">Ter</span></div>
+            <div class="chart-col"><div class="chart-bars"><span class="bar bar-tasks" style="height:100%"></span><span class="bar bar-due" style="height:17%"></span></div><span class="chart-day">Qua</span></div>
+            <div class="chart-col"><div class="chart-bars"><span class="bar bar-tasks" style="height:67%"></span><span class="bar bar-due" style="height:50%"></span></div><span class="chart-day">Qui</span></div>
+            <div class="chart-col"><div class="chart-bars"><span class="bar bar-tasks" style="height:33%"></span><span class="bar bar-due" style="height:83%"></span></div><span class="chart-day">Sex</span></div>
+          </div>
         </div>
         <div class="chart-legend">
           <span><i class="legend-dot" style="background:#0f5c4d"></i>Tarefas fictícias</span>
@@ -422,66 +434,11 @@ window.addEventListener('error', function (e) { window.__errs.push(String(e.mess
   document.getElementById('modal-close').addEventListener('click', closeModal);
   modal.addEventListener('click', function (e) { if (e.target === modal) closeModal(); });
 
-  var chart = { drawn: false, width: 0, height: 0 };
-  try {
-    var canvas = document.getElementById('atrium-chart');
-    var ctx = canvas.getContext('2d');
-    var days = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex'];
-    var tasks = [5, 3, 6, 4, 2];
-    var deadlines = [2, 4, 1, 3, 5];
-    canvas.width = 520;
-    canvas.height = 190;
-    ctx.fillStyle = '#f8fafc';
-    ctx.fillRect(0, 0, 520, 190);
-    ctx.strokeStyle = '#e2e8f0';
-    ctx.lineWidth = 1;
-    for (var g = 0; g < 5; g++) {
-      var gy = 20 + g * 32;
-      ctx.beginPath();
-      ctx.moveTo(40, gy);
-      ctx.lineTo(500, gy);
-      ctx.stroke();
-    }
-    ctx.font = '12px -apple-system, Arial, sans-serif';
-    ctx.fillStyle = '#64748b';
-    for (var i = 0; i < days.length; i++) {
-      var x = 62 + i * 88;
-      var h1 = tasks[i] * 14;
-      var h2 = deadlines[i] * 14;
-      ctx.fillStyle = '#0f5c4d';
-      ctx.fillRect(x, 160 - h1, 24, h1);
-      ctx.fillStyle = '#e9b949';
-      ctx.fillRect(x + 28, 160 - h2, 24, h2);
-      ctx.fillStyle = '#64748b';
-      ctx.fillText(days[i], x + 18, 178);
-    }
-    ctx.fillStyle = '#1c2733';
-    ctx.font = 'bold 12px -apple-system, Arial, sans-serif';
-    ctx.fillText('Prazos fictícios por dia', 40, 14);
-    chart.drawn = true;
-    chart.width = canvas.width;
-    chart.height = canvas.height;
-    try {
-      var px = ctx.getImageData(10, 10, 1, 1).data;
-      chart.readback = Array.prototype.slice.call(px).join(',');
-    } catch (readErr) {
-      chart.readback = 'THROW ' + (readErr && readErr.name);
-    }
-    try {
-      chart.dataUrlLength = canvas.toDataURL().length;
-    } catch (urlErr) {
-      chart.dataUrlLength = 'THROW ' + (urlErr && urlErr.name);
-    }
-  } catch (e) {
-    window.__errs.push('chart: ' + String(e && e.message || e));
-  }
-
   var webgl = false;
   try { webgl = !!document.createElement('canvas').getContext('webgl'); } catch (e) { webgl = false; }
 
   window.__atrium = {
     ready: true,
-    chart: chart,
     webgl: webgl,
     tasks: TASKS,
     state: function () { return { filter: state.filter, query: state.query, visible: visibleTasks().length }; },

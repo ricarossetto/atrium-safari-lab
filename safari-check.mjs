@@ -1081,14 +1081,16 @@ async function checkAtriumDemo(sid) {
     noRealNotice: document.body.innerText.indexOf('Nenhum dado real') !== -1,
     overflow: document.documentElement.scrollWidth > innerWidth + 1,
     innerWidth: innerWidth,
-    chart: window.__atrium.chart || null,
+    chartCols: document.querySelectorAll('#deadline-chart .chart-col').length,
+    chartBars: document.querySelectorAll('#deadline-chart .bar').length,
+    chartBarHeight: (function(){ const b=document.querySelector('#deadline-chart .bar'); return b ? Math.round(b.getBoundingClientRect().height) : 0; })(),
     webgl: !!window.__atrium.webgl
   })`).catch(e => 'ERR ' + String(e).slice(0, 120));
   let j = {}; try { j = JSON.parse(info); } catch {}
   rec(A, 'content: synthetic label + fictional-only notice present', !!(j.fakeLabel && j.noRealNotice), `cards=${j.cards}`);
   rec(A, 'layout: no horizontal overflow at current viewport', j.overflow === false, `innerWidth=${j.innerWidth} overflow=${j.overflow}`);
-  const chartOk = !!(j.chart && j.chart.drawn && j.chart.width === 520 && j.chart.height === 190);
-  rec(A, 'canvas: 2D chart drawn at 520x190 (WebGL ' + (j.webgl ? 'available' : 'unavailable') + ')', chartOk, `readback=${j.chart ? j.chart.readback : 'n/a'} dataUrl=${j.chart ? j.chart.dataUrlLength : 'n/a'}`);
+  const chartOk = !!(j.chartCols === 5 && j.chartBars === 10 && j.chartBarHeight > 0);
+  rec(A, 'chart: 5 synthetic deadline columns rendered with visible bars (WebGL ' + (j.webgl ? 'available' : 'unavailable') + ')', chartOk, `cols=${j.chartCols} bars=${j.chartBars} firstBarPx=${j.chartBarHeight}`);
   await shot(sid, PLAT + '-atrium-demo');
 
   // Real click: filter to pending synthetic tasks only.
