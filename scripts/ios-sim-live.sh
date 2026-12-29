@@ -34,7 +34,7 @@ on_exit() {
       echo "remote_no_auth=${remote_no_auth:-}"
       echo "remote_auth=${remote_auth:-}"
       echo "remote_curl_err=${REMOTE_CURL_ERR:-}"
-      for f in simpod.log caddy.log caddy-validate.log cloudflared.log boot.log http.log; do
+      for f in simpod.log caddy.log caddy-validate.log cloudflared.log boot.log openurl.log http.log; do
         echo "=== $f ==="
         if [ -f "$LOG_DIR/$f" ]; then tail -100 "$LOG_DIR/$f"; fi
       done
@@ -53,7 +53,7 @@ fail() {
     echo "remote_no_auth=${remote_no_auth:-}"
     echo "remote_auth=${remote_auth:-}"
     echo "remote_curl_err=${REMOTE_CURL_ERR:-}"
-    for f in simpod.log caddy.log caddy-validate.log cloudflared.log boot.log http.log; do
+    for f in simpod.log caddy.log caddy-validate.log cloudflared.log boot.log openurl.log http.log; do
       echo "=== $f ==="
       if [ -f "$LOG_DIR/$f" ]; then tail -100 "$LOG_DIR/$f"; fi
     done
@@ -112,8 +112,22 @@ else
 fi
 run_to 420 xcrun simctl bootstatus "$DEV" -b > "$LOG_DIR/boot.log" 2>&1 || echo "bootstatus timeout/finish rc=$?"
 xcrun simctl list devices | grep "$DEV" | head -1 || true
-sleep 4
-xcrun simctl openurl "$DEV" "http://127.0.0.1:8099/atrium-demo/"
+sleep 8
+openurl_ok=0
+for attempt in 1 2 3 4 5; do
+  if xcrun simctl openurl "$DEV" "http://127.0.0.1:8099/atrium-demo/" > "$LOG_DIR/openurl.log" 2>&1; then
+    openurl_ok=1
+    echo "openurl OK na tentativa $attempt"
+    break
+  else
+    openurl_rc=$?
+    echo "openurl tentativa $attempt falhou (rc=$openurl_rc), aguardando..." >> "$LOG_DIR/openurl.log"
+  fi
+  sleep 6
+done
+if [ "$openurl_ok" != "1" ]; then
+  echo "AVISO: openurl falhou apos 5 tentativas; seguindo com o Simpod" >&2
+fi
 sleep 10
 xcrun simctl io "$DEV" screenshot results/ios-sim-demo.png
 echo "Simulator screenshot: $(wc -c < results/ios-sim-demo.png) bytes"
