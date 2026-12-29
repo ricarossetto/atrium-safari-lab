@@ -77,7 +77,11 @@ run_to() {
 }
 
 # 1. Xcode 26 (needed for the iOS 26 simulator runtime) and local demo server.
+# Fallback: newest Xcode installed (e.g. macos-14 has only Xcode 15/16, with an older iOS runtime).
 NEWX="$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1 || true)"
+if [ -z "$NEWX" ]; then
+  NEWX="$(ls -d /Applications/Xcode_*.app 2>/dev/null | sort -V | tail -1 || true)"
+fi
 if [ -n "$NEWX" ]; then sudo xcode-select -s "$NEWX/Contents/Developer"; fi
 XCODE_DEV="$(xcode-select -p)"
 XCODE_APP="${XCODE_DEV%/Contents/Developer}"
@@ -133,6 +137,10 @@ xcrun simctl io "$DEV" screenshot results/ios-sim-demo.png
 echo "Simulator screenshot: $(wc -c < results/ios-sim-demo.png) bytes"
 
 # 3. Simpod standalone (stream + touch control) with its own token enforcement.
+# Simpod v0.0.3 only ships a macos-arm64 binary, so Intel runners cannot run it.
+if [ "$(uname -m)" != "arm64" ]; then
+  fail "Simpod v0.0.3 so tem binario macos-arm64; runner $(uname -m) nao suportado (use um runner arm64, ex.: macos-15)"
+fi
 curl -fsSL -o "$LOG_DIR/simpod.tar.gz" "https://github.com/cscoderr/simpod/releases/download/v0.0.3/simpod-macos-arm64.tar.gz"
 tar -xzf "$LOG_DIR/simpod.tar.gz" -C "$LOG_DIR"
 SIMPOD_BIN="$LOG_DIR/simpod"
