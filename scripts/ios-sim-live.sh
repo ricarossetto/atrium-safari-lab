@@ -58,6 +58,10 @@ fail() {
       if [ -f "$LOG_DIR/$f" ]; then tail -100 "$LOG_DIR/$f"; fi
     done
   } > results/failure-logs.txt 2>&1 || true
+  if [ -f "$LOG_DIR/cloudflared.log" ]; then
+    echo "=== cloudflared.log (tail) ===" >&2
+    tail -40 "$LOG_DIR/cloudflared.log" >&2
+  fi
   exit 1
 }
 
@@ -238,6 +242,14 @@ done
 if [ -z "$TUNNEL_URL" ]; then fail "cloudflared nao gerou URL"; fi
 echo "Tunnel URL: $TUNNEL_URL"
 
+# Wait until cloudflared has actually registered a tunnel connection with the edge.
+tunnel_registered=0
+for i in $(seq 1 30); do
+  if grep -q "Registered tunnel connection" "$LOG_DIR/cloudflared.log"; then tunnel_registered=1; break; fi
+  sleep 1
+done
+if [ "$tunnel_registered" != "1" ]; then fail "cloudflared nao registrou conexao com a edge"; fi
+
 remote_no_auth=""
 remote_auth=""
 HOSTNAME="${TUNNEL_URL#https://}"
@@ -248,13 +260,16 @@ curl_remote() {
 # quick-tunnel DNS can take a bit to propagate and the runner resolver may cache NXDOMAIN
 sudo dscacheutil -flushcache 2>/dev/null || true
 sudo killall -HUP mDNSResponder 2>/dev/null || true
-for i in $(seq 1 60); do
+for i in $(seq 1 90); do
   err="$(mktemp /tmp/curl-err.XXXXXX)"
   remote_no_auth=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 "$TUNNEL_URL/" 2>"$err" || true)
   REMOTE_CURL_ERR="$(cat "$err" | tr '\n' ' ' | head -c 300)"
   rm -f "$err"
   remote_auth=$(curl -sS -o /tmp/dash.html -w '%{http_code}' --max-time 15 -u "atrium:$LAB_PASSWORD" "$TUNNEL_URL/" 2>/dev/null || true)
   if [ "$remote_no_auth" = "401" ] && [ "$remote_auth" = "200" ]; then break; fi
+  if [ $((i % 10)) -eq 0 ]; then
+    echo "Aguardando tunel publico responder (tentativa $i/90, sem_senha=$remote_no_auth, com_senha=$remote_auth)"
+  fi
   if [ $((i % 20)) -eq 0 ]; then
     sudo dscacheutil -flushcache 2>/dev/null || true
     sudo killall -HUP mDNSResponder 2>/dev/null || true
@@ -329,6 +344,7 @@ if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
   } >> "$GITHUB_STEP_SUMMARY"
 fi
 
+echo "PRONTO PARA ACESSAR: $TUNNEL_URL (usuario=atrium, senha=secret LAB_PASSWORD, duracao=${DURATION_MINUTES}m)"
 echo "LIVE_NOW=$TUNNEL_URL (user=atrium, password=LAB_PASSWORD secret, duration=${DURATION_MINUTES}m)"
 sleep $((DURATION_MINUTES * 60))
 echo "Tempo esgotado: encerrando tunnel, proxy e Simpod."
