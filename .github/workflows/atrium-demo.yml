@@ -1,0 +1,70 @@
+name: atrium-demo
+
+on:
+  workflow_dispatch:
+    inputs:
+      job:
+        description: 'Qual leg rodar'
+        required: false
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - desktop
+          - ios
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    if: ${{ inputs.job == 'all' || inputs.job == 'desktop' }}
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Serve synthetic ATRIUM demo locally
+        run: |
+          (python3 -m http.server 8099 --bind 127.0.0.1 >/tmp/http.log 2>&1 &)
+          sleep 1
+          curl -sS -o /dev/null -w "demo http %{http_code}\n" http://127.0.0.1:8099/atrium-demo/
+      - name: Enable safaridriver
+        run: sudo safaridriver --enable
+      - name: Desktop Safari check (synthetic demo)
+        run: |
+          set -o pipefail
+          mkdir -p results
+          ONLY=atrium-demo node safari-check.mjs 2>&1 | tee results/desktop.log
+      - name: Upload desktop results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: safari-demo-desktop
+          path: results/
+          retention-days: 7
+
+  ios:
+    if: ${{ inputs.job == 'all' || inputs.job == 'ios' }}
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Serve synthetic ATRIUM demo locally
+        run: |
+          (python3 -m http.server 8099 --bind 127.0.0.1 >/tmp/http.log 2>&1 &)
+          sleep 1
+          curl -sS -o /dev/null -w "demo http %{http_code}\n" http://127.0.0.1:8099/atrium-demo/
+      - name: iOS Simulator Mobile Safari check (synthetic demo)
+        env:
+          ONLY: atrium-demo
+        run: |
+          set -o pipefail
+          mkdir -p results
+          bash ios-check.sh 2>&1 | tee results/ios.log
+      - name: Upload iOS results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: safari-demo-ios
+          path: results/
+          retention-days: 7

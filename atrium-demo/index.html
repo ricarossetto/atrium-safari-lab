@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ATRIUM — Demonstração (dados fictícios)</title>
+<meta name="description" content="Página de demonstração 100% sintética do ATRIUM para testes reais de Safari.">
+<style>
+  :root {
+    --bg: #f4f6f8;
+    --surface: #ffffff;
+    --ink: #1c2733;
+    --muted: #64748b;
+    --line: #e2e8f0;
+    --brand: #0f5c4d;
+    --brand-soft: #e6f2ef;
+    --warn: #9a5b13;
+    --warn-soft: #fdf1df;
+    --ok: #166534;
+    --ok-soft: #e7f6ec;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    font-size: 15px;
+    line-height: 1.45;
+    -webkit-text-size-adjust: 100%;
+  }
+  .app {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    min-height: 100vh;
+  }
+  .sidebar {
+    background: #102a43;
+    color: #dbe7f3;
+    padding: 20px 14px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 8px 18px;
+    border-bottom: 1px solid rgba(255,255,255,.12);
+  }
+  .brand-mark {
+    width: 34px; height: 34px; border-radius: 9px;
+    background: #17a27f; color: #fff;
+    display: grid; place-items: center;
+    font-weight: 700; font-size: 18px;
+  }
+  .brand-name { font-weight: 700; font-size: 17px; letter-spacing: .3px; }
+  .brand-sub { font-size: 11px; color: #9fb3c8; display: block; }
+  .nav { display: grid; gap: 4px; margin-top: 16px; }
+  .nav a {
+    color: #cbd9e8;
+    text-decoration: none;
+    padding: 9px 10px;
+    border-radius: 8px;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  .nav a.active { background: rgba(23,162,127,.22); color: #fff; font-weight: 600; }
+  .main { padding: 24px 28px 40px; min-width: 0; }
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+  }
+  .topbar h1 { margin: 0; font-size: 22px; letter-spacing: -.2px; }
+  .topbar-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .pill {
+    display: inline-flex; align-items: center;
+    padding: 4px 10px; border-radius: 999px;
+    font-size: 12px; font-weight: 600;
+  }
+  .pill-fake { background: var(--warn-soft); color: var(--warn); }
+  .pill-date { background: var(--brand-soft); color: var(--brand); }
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .stat {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 14px 16px;
+  }
+  .stat-label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .4px; }
+  .stat-value { font-size: 26px; font-weight: 700; margin-top: 4px; letter-spacing: -.4px; }
+  .stat-note { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+  }
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 16px;
+    min-width: 0;
+  }
+  .panel h2 { margin: 0 0 12px; font-size: 16px; }
+  .panel-head {
+    display: flex; justify-content: space-between; align-items: center;
+    gap: 10px; margin-bottom: 12px; flex-wrap: wrap;
+  }
+  .panel-head h2 { margin: 0; }
+  .filters { display: flex; gap: 6px; flex-wrap: wrap; }
+  .filter-btn {
+    border: 1px solid var(--line);
+    background: #fff;
+    color: var(--ink);
+    border-radius: 999px;
+    padding: 5px 11px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .filter-btn.active { background: var(--brand); border-color: var(--brand); color: #fff; }
+  .search-wrap { margin-bottom: 10px; }
+  #search {
+    width: 100%;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 14px;
+    font-family: inherit;
+    background: #fff;
+    color: var(--ink);
+  }
+  .task-list { display: grid; gap: 10px; }
+  .task-card {
+    display: block;
+    width: 100%;
+    text-align: left;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 12px;
+    cursor: pointer;
+    font-family: inherit;
+    color: inherit;
+  }
+  .task-card:active { background: #f8fafc; }
+  .task-top { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+  .task-title { font-weight: 600; font-size: 14px; }
+  .badge { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+  .badge-pending { background: var(--warn-soft); color: var(--warn); }
+  .badge-done { background: var(--ok-soft); color: var(--ok); }
+  .task-meta { color: var(--muted); font-size: 12px; margin-top: 5px; }
+  .empty { color: var(--muted); font-size: 13px; padding: 12px 0; display: none; }
+  .chart-box { border: 1px solid var(--line); border-radius: 10px; padding: 8px; background: #fcfdfe; }
+  #atrium-chart { display: block; width: 100%; height: auto; border-radius: 6px; }
+  .chart-legend { display: flex; gap: 14px; flex-wrap: wrap; color: var(--muted); font-size: 12px; margin-top: 10px; }
+  .legend-dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
+  .pub-list { display: grid; gap: 8px; margin-top: 10px; }
+  .pub {
+    display: flex; justify-content: space-between; gap: 10px;
+    padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px;
+    font-size: 13px;
+  }
+  .pub span:last-child { color: var(--muted); white-space: nowrap; font-size: 12px; }
+  .footnote { color: var(--muted); font-size: 12px; margin-top: 18px; }
+  .modal {
+    position: fixed; inset: 0; z-index: 50;
+    background: rgba(16,42,67,.45);
+    display: none; align-items: center; justify-content: center;
+    padding: 18px;
+  }
+  .modal.open { display: flex; }
+  .modal-sheet {
+    width: min(440px, 100%);
+    background: #fff;
+    border-radius: 14px;
+    padding: 18px;
+    box-shadow: 0 18px 50px rgba(16,42,67,.25);
+  }
+  .modal-sheet h2 { margin: 0 0 8px; font-size: 17px; }
+  .modal-sheet p { margin: 0 0 10px; color: var(--muted); font-size: 14px; }
+  .modal-close {
+    border: 1px solid var(--line);
+    background: #fff;
+    color: var(--ink);
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-weight: 600;
+    font-size: 14px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  @media (max-width: 980px) {
+    .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .columns { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 820px) {
+    .app { grid-template-columns: minmax(0, 1fr); }
+    .sidebar { padding: 12px; }
+    .brand { padding: 0 4px 10px; }
+    .nav {
+      display: flex; gap: 6px; margin-top: 10px;
+      overflow-x: auto; padding-bottom: 2px;
+    }
+    .nav a { padding: 7px 10px; font-size: 13px; }
+    .main { padding: 16px 14px 30px; }
+    .topbar h1 { font-size: 19px; }
+    .stat-value { font-size: 22px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar" aria-label="Navegação">
+    <div class="brand">
+      <div class="brand-mark">A</div>
+      <div>
+        <span class="brand-name">ATRIUM</span>
+        <span class="brand-sub">demonstração sintética</span>
+      </div>
+    </div>
+    <nav class="nav">
+      <a href="#" class="active" aria-current="page">Painel</a>
+      <a href="#">Publicações</a>
+      <a href="#">Tarefas</a>
+      <a href="#">Financeiro</a>
+      <a href="#">Contatos</a>
+    </nav>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <h1>Painel de demonstração</h1>
+      <div class="topbar-meta">
+        <span class="pill pill-fake" id="fake-pill">Dados fictícios</span>
+        <span class="pill pill-date">Atualizado em 29/12/2026 09:30</span>
+      </div>
+    </header>
+
+    <section class="stats" aria-label="Indicadores fictícios">
+      <div class="stat">
+        <div class="stat-label">Publicações novas</div>
+        <div class="stat-value">12</div>
+        <div class="stat-note">4 aguardam triagem</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Tarefas abertas</div>
+        <div class="stat-value" id="open-count">7</div>
+        <div class="stat-note">2 com prazo hoje</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Prazos da semana</div>
+        <div class="stat-value">4</div>
+        <div class="stat-note">Escritório Exemplo (fictício)</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Financeiro do mês</div>
+        <div class="stat-value">R$ 48.250</div>
+        <div class="stat-note">Lançamentos simulados</div>
+      </div>
+    </section>
+
+    <div class="columns">
+      <section class="panel" aria-label="Tarefas prioritárias">
+        <div class="panel-head">
+          <h2>Tarefas prioritárias</h2>
+          <div class="filters" role="group" aria-label="Filtrar tarefas">
+            <button type="button" class="filter-btn active" id="filter-all" data-filter="all">Todas</button>
+            <button type="button" class="filter-btn" id="filter-pending" data-filter="pending">Pendentes</button>
+            <button type="button" class="filter-btn" id="filter-done" data-filter="done">Concluídas</button>
+          </div>
+        </div>
+        <div class="search-wrap">
+          <input id="search" type="search" placeholder="Buscar por cliente ou tarefa fictícia" aria-label="Buscar tarefas fictícias">
+        </div>
+        <div class="task-list" id="task-list"></div>
+        <div class="empty" id="task-empty">Nenhuma tarefa fictícia encontrada para este filtro.</div>
+      </section>
+
+      <section class="panel" aria-label="Prazos e publicações">
+        <div class="panel-head">
+          <h2>Prazos da semana</h2>
+        </div>
+        <div class="chart-box">
+          <canvas id="atrium-chart" width="520" height="190" aria-label="Gráfico fictício de prazos por dia"></canvas>
+        </div>
+        <div class="chart-legend">
+          <span><i class="legend-dot" style="background:#0f5c4d"></i>Tarefas fictícias</span>
+          <span><i class="legend-dot" style="background:#e9b949"></i>Prazos fictícios</span>
+        </div>
+        <h2 style="margin-top:18px">Publicações recentes</h2>
+        <div class="pub-list">
+          <div class="pub"><span>Cliente Alfa Ltda. — intimação fictícia</span><span>hoje, 08:12</span></div>
+          <div class="pub"><span>Beta Comércio S.A. — despacho fictício</span><span>hoje, 07:40</span></div>
+          <div class="pub"><span>Gama Serviços ME — decisão fictícia</span><span>ontem, 17:05</span></div>
+          <div class="pub"><span>Delta Logística Ltda. — audiência fictícia</span><span>ontem, 15:22</span></div>
+        </div>
+      </section>
+    </div>
+
+    <p class="footnote">Página de demonstração 100% sintética para validar Safari desktop e iOS Simulator. Nenhum dado real de cliente ou código privado.</p>
+  </main>
+</div>
+
+<div class="modal" id="task-modal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="modal-title">
+  <div class="modal-sheet">
+    <h2 id="modal-title">Tarefa fictícia</h2>
+    <p id="modal-desc"></p>
+    <p id="modal-meta"></p>
+    <button type="button" class="modal-close" id="modal-close">Fechar</button>
+  </div>
+</div>
+
+<script>
+window.__errs = [];
+window.addEventListener('error', function (e) { window.__errs.push(String(e.message || e)); });
+
+(function () {
+  var TASKS = [
+    { id: 'DEMO-0001', title: 'Revisar contestação — Cliente Alfa Ltda.', status: 'pending', due: '30/12/2026', owner: 'Dra. Exemplo (fictícia)', desc: 'Conferir minuta de contestação e anexos fictícios antes do protocolo simulado.' },
+    { id: 'DEMO-0002', title: 'Protocolar recurso — Beta Comércio S.A.', status: 'pending', due: '30/12/2026', owner: 'Dr. Modelo (fictício)', desc: 'Recurso fictício com prazo simulado para o último dia do ano.' },
+    { id: 'DEMO-0003', title: 'Elaborar parecer — Construtora Exemplo Ltda.', status: 'pending', due: '02/01/2027', owner: 'Dra. Exemplo (fictícia)', desc: 'Parecer jurídico sintético sobre contrato modelo, sem dados reais.' },
+    { id: 'DEMO-0004', title: 'Audiência de conciliação — Transportadora Fictícia Ltda.', status: 'done', due: '28/12/2026', owner: 'Dr. Modelo (fictício)', desc: 'Ata de audiência simulada registrada como concluída.' },
+    { id: 'DEMO-0005', title: 'Revisar laudo — Gama Serviços ME', status: 'done', due: '27/12/2026', owner: 'Dra. Exemplo (fictícia)', desc: 'Laudo técnico fictício revisado e arquivado no teste.' },
+    { id: 'DEMO-0006', title: 'Enviar proposta — Delta Logística Ltda.', status: 'pending', due: '03/01/2027', owner: 'Dr. Modelo (fictício)', desc: 'Proposta comercial sintética para validação de layout no Safari.' }
+  ];
+
+  var state = { filter: 'all', query: '' };
+  var list = document.getElementById('task-list');
+  var empty = document.getElementById('task-empty');
+  var modal = document.getElementById('task-modal');
+  var modalTitle = document.getElementById('modal-title');
+  var modalDesc = document.getElementById('modal-desc');
+  var modalMeta = document.getElementById('modal-meta');
+
+  function visibleTasks() {
+    return TASKS.filter(function (t) {
+      var okFilter = state.filter === 'all' || t.status === state.filter;
+      var q = state.query.trim().toLowerCase();
+      var okQuery = !q || (t.title + ' ' + t.id + ' ' + t.desc).toLowerCase().indexOf(q) !== -1;
+      return okFilter && okQuery;
+    });
+  }
+
+  function render() {
+    var items = visibleTasks();
+    list.innerHTML = '';
+    items.forEach(function (t) {
+      var card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'task-card';
+      card.setAttribute('data-testid', 'task-card');
+      card.setAttribute('data-status', t.status);
+      card.setAttribute('data-id', t.id);
+      var top = document.createElement('div');
+      top.className = 'task-top';
+      var title = document.createElement('span');
+      title.className = 'task-title';
+      title.textContent = t.title;
+      var badge = document.createElement('span');
+      badge.className = 'badge ' + (t.status === 'done' ? 'badge-done' : 'badge-pending');
+      badge.textContent = t.status === 'done' ? 'Concluída' : 'Pendente';
+      top.appendChild(title);
+      top.appendChild(badge);
+      var meta = document.createElement('div');
+      meta.className = 'task-meta';
+      meta.textContent = 'Processo fictício ' + t.id + ' • Prazo ' + t.due + ' • ' + t.owner;
+      card.appendChild(top);
+      card.appendChild(meta);
+      list.appendChild(card);
+    });
+    empty.style.display = items.length ? 'none' : 'block';
+    document.querySelectorAll('.filter-btn').forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-filter') === state.filter);
+    });
+    document.getElementById('open-count').textContent = String(TASKS.filter(function (t) { return t.status === 'pending'; }).length);
+  }
+
+  function openModal(task) {
+    modalTitle.textContent = task.title;
+    modalDesc.textContent = task.desc;
+    modalMeta.textContent = 'Processo fictício ' + task.id + ' • Prazo ' + task.due + ' • Status: ' + (task.status === 'done' ? 'Concluída' : 'Pendente');
+    modal.classList.add('open');
+    modal.setAttribute('aria-hidden', 'false');
+  }
+
+  function closeModal() {
+    modal.classList.remove('open');
+    modal.setAttribute('aria-hidden', 'true');
+  }
+
+  document.querySelectorAll('.filter-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      state.filter = btn.getAttribute('data-filter');
+      render();
+    });
+  });
+
+  document.getElementById('search').addEventListener('input', function (e) {
+    state.query = e.target.value || '';
+    render();
+  });
+
+  list.addEventListener('click', function (e) {
+    var card = e.target && e.target.closest ? e.target.closest('[data-testid="task-card"]') : null;
+    if (!card) return;
+    var id = card.getAttribute('data-id');
+    var task = TASKS.filter(function (t) { return t.id === id; })[0];
+    if (task) openModal(task);
+  });
+
+  document.getElementById('modal-close').addEventListener('click', closeModal);
+  modal.addEventListener('click', function (e) { if (e.target === modal) closeModal(); });
+
+  var chart = { drawn: false, width: 0, height: 0 };
+  try {
+    var canvas = document.getElementById('atrium-chart');
+    var ctx = canvas.getContext('2d');
+    var days = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex'];
+    var tasks = [5, 3, 6, 4, 2];
+    var deadlines = [2, 4, 1, 3, 5];
+    canvas.width = 520;
+    canvas.height = 190;
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(0, 0, 520, 190);
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 1;
+    for (var g = 0; g < 5; g++) {
+      var gy = 20 + g * 32;
+      ctx.beginPath();
+      ctx.moveTo(40, gy);
+      ctx.lineTo(500, gy);
+      ctx.stroke();
+    }
+    ctx.font = '12px -apple-system, Arial, sans-serif';
+    ctx.fillStyle = '#64748b';
+    for (var i = 0; i < days.length; i++) {
+      var x = 62 + i * 88;
+      var h1 = tasks[i] * 14;
+      var h2 = deadlines[i] * 14;
+      ctx.fillStyle = '#0f5c4d';
+      ctx.fillRect(x, 160 - h1, 24, h1);
+      ctx.fillStyle = '#e9b949';
+      ctx.fillRect(x + 28, 160 - h2, 24, h2);
+      ctx.fillStyle = '#64748b';
+      ctx.fillText(days[i], x + 18, 178);
+    }
+    ctx.fillStyle = '#1c2733';
+    ctx.font = 'bold 12px -apple-system, Arial, sans-serif';
+    ctx.fillText('Prazos fictícios por dia', 40, 14);
+    chart.drawn = true;
+    chart.width = canvas.width;
+    chart.height = canvas.height;
+    try {
+      var px = ctx.getImageData(10, 10, 1, 1).data;
+      chart.readback = Array.prototype.slice.call(px).join(',');
+    } catch (readErr) {
+      chart.readback = 'THROW ' + (readErr && readErr.name);
+    }
+    try {
+      chart.dataUrlLength = canvas.toDataURL().length;
+    } catch (urlErr) {
+      chart.dataUrlLength = 'THROW ' + (urlErr && urlErr.name);
+    }
+  } catch (e) {
+    window.__errs.push('chart: ' + String(e && e.message || e));
+  }
+
+  var webgl = false;
+  try { webgl = !!document.createElement('canvas').getContext('webgl'); } catch (e) { webgl = false; }
+
+  window.__atrium = {
+    ready: true,
+    chart: chart,
+    webgl: webgl,
+    tasks: TASKS,
+    state: function () { return { filter: state.filter, query: state.query, visible: visibleTasks().length }; },
+    open: function () { return modal.classList.contains('open'); }
+  };
+
+  render();
+})();
+</script>
+</body>
+</html>
