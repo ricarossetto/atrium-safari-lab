@@ -19,27 +19,47 @@ LOG_DIR="$(mktemp -d /tmp/atrium-sim-live.XXXXXX)"
 SIMPOD_PID=""
 CADDY_PID=""
 CF_PID=""
+HTTP_PID=""
 
-cleanup() {
-  for pid in "$SIMPOD_PID" "$CADDY_PID" "$CF_PID"; do
+on_exit() {
+  rc=$?
+  trap - EXIT
+  for pid in "$SIMPOD_PID" "$CADDY_PID" "$CF_PID" "$HTTP_PID"; do
     if [ -n "$pid" ]; then kill "$pid" 2>/dev/null || true; fi
   done
-}
-save_logs_on_failure() {
-  rc=$?
-  if [ "$rc" -ne 0 ]; then
+  if [ "$rc" -ne 0 ] && [ ! -f results/failure-logs.txt ]; then
     {
-      echo "exit_code=$rc line=${1:-?}"
+      echo "exit_code=$rc"
+      echo "tunnel_url=${TUNNEL_URL:-}"
+      echo "remote_no_auth=${remote_no_auth:-}"
+      echo "remote_auth=${remote_auth:-}"
+      echo "remote_curl_err=${REMOTE_CURL_ERR:-}"
       for f in simpod.log caddy.log caddy-validate.log cloudflared.log boot.log http.log; do
         echo "=== $f ==="
-        if [ -f "$LOG_DIR/$f" ]; then tail -80 "$LOG_DIR/$f"; fi
+        if [ -f "$LOG_DIR/$f" ]; then tail -100 "$LOG_DIR/$f"; fi
       done
-    } > results/debug-logs.txt 2>&1 || true
+    } > results/failure-logs.txt 2>&1 || true
   fi
-  cleanup
-  exit "$rc"
 }
-trap 'save_logs_on_failure $LINENO' ERR
+trap on_exit EXIT
+
+TUNNEL_URL=""
+REMOTE_CURL_ERR=""
+fail() {
+  echo "ERRO: $*" >&2
+  {
+    echo "ERRO: $*"
+    echo "tunnel_url=${TUNNEL_URL:-}"
+    echo "remote_no_auth=${remote_no_auth:-}"
+    echo "remote_auth=${remote_auth:-}"
+    echo "remote_curl_err=${REMOTE_CURL_ERR:-}"
+    for f in simpod.log caddy.log caddy-validate.log cloudflared.log boot.log http.log; do
+      echo "=== $f ==="
+      if [ -f "$LOG_DIR/$f" ]; then tail -100 "$LOG_DIR/$f"; fi
+    done
+  } > results/failure-logs.txt 2>&1 || true
+  exit 1
+}
 
 run_to() {
   local secs=$1; shift
@@ -64,7 +84,8 @@ XCODE_APP="${XCODE_DEV%/Contents/Developer}"
 echo "Xcode: $XCODE_DEV"
 xcodebuild -version | head -2 || true
 
-(cd "$(pwd)" && python3 -m http.server 8099 --bind 127.0.0.1 > "$LOG_DIR/http.log" 2>&1 &)
+(cd "$(pwd)" && exec python3 -m http.server 8099 --bind 127.0.0.1 > "$LOG_DIR/http.log" 2>&1) &
+HTTP_PID=$!
 sleep 1
 curl -fsS -o /dev/null http://127.0.0.1:8099/atrium-demo/
 echo "Demo local HTTP OK"
@@ -81,7 +102,7 @@ for k,v in sorted(d.items()):
             best=x["udid"]
 if best: print(best)
 ')"
-if [ -z "$DEV" ]; then echo "Nenhum iPhone simulator disponivel"; exit 1; fi
+if [ -z "$DEV" ]; then fail "Nenhum iPhone simulator disponivel"; fi
 echo "Simulator UDID: $DEV"
 xcrun simctl boot "$DEV" 2>/dev/null || true
 if [ -d "$XCODE_APP/Applications/Simulator.app" ]; then
@@ -114,11 +135,11 @@ for i in $(seq 1 45); do
   if [ "$sim_http" = "200" ]; then break; fi
   sleep 2
 done
-if [ "$sim_http" != "200" ]; then echo "Simpod nao subiu (HTTP $sim_http)"; exit 1; fi
+if [ "$sim_http" != "200" ]; then fail "Simpod nao subiu (HTTP $sim_http)"; fi
 
 PAIR_JSON="$("$SIMPOD_BIN" pair -q 2>/dev/null || true)"
 TOKEN="$(printf '%s' "$PAIR_JSON" | python3 -c 'import sys,json; print(json.load(sys.stdin).get("token",""))' 2>/dev/null || true)"
-if [ -z "$TOKEN" ]; then echo "Token do Simpod nao obtido"; exit 1; fi
+if [ -z "$TOKEN" ]; then fail "Token do Simpod nao obtido"; fi
 
 api_ok=0
 for i in $(seq 1 30); do
@@ -126,7 +147,7 @@ for i in $(seq 1 30); do
   if printf '%s' "$devices_body" | grep -q "$DEV"; then api_ok=1; break; fi
   sleep 2
 done
-if [ "$api_ok" != "1" ]; then echo "Simpod nao anexou ao simulador $DEV"; exit 1; fi
+if [ "$api_ok" != "1" ]; then fail "Simpod nao anexou ao simulador $DEV"; fi
 echo "Simpod local API OK (device attached)"
 
 # 4. Caddy reverse proxy with HTTP Basic Auth in front of Simpod (WebSockets included).
@@ -171,8 +192,7 @@ for i in $(seq 1 25); do
   sleep 1
 done
 if [ "$local_no_auth" != "401" ] || [ "$local_auth" != "200" ]; then
-  echo "Proxy local falhou (sem senha=$local_no_auth com senha=$local_auth)"
-  exit 1
+  fail "Proxy local falhou (sem senha=$local_no_auth com senha=$local_auth)"
 fi
 
 # 5. Temporary public tunnel with cloudflared quick tunnel.
@@ -192,26 +212,57 @@ for i in $(seq 1 45); do
   if [ -n "$TUNNEL_URL" ]; then break; fi
   sleep 2
 done
-if [ -z "$TUNNEL_URL" ]; then echo "cloudflared nao gerou URL"; exit 1; fi
+if [ -z "$TUNNEL_URL" ]; then fail "cloudflared nao gerou URL"; fi
 echo "Tunnel URL: $TUNNEL_URL"
 
 remote_no_auth=""
 remote_auth=""
-for i in $(seq 1 30); do
-  remote_no_auth=$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "$TUNNEL_URL/" || true)
-  remote_auth=$(curl -s -o /tmp/dash.html -w '%{http_code}' --max-time 15 -u "atrium:$LAB_PASSWORD" "$TUNNEL_URL/" || true)
+HOSTNAME="${TUNNEL_URL#https://}"
+DOH_IP=""
+curl_remote() {
+  if [ -n "$DOH_IP" ]; then curl --resolve "$HOSTNAME:443:$DOH_IP" "$@"; else curl "$@"; fi
+}
+# quick-tunnel DNS can take a bit to propagate and the runner resolver may cache NXDOMAIN
+sudo dscacheutil -flushcache 2>/dev/null || true
+sudo killall -HUP mDNSResponder 2>/dev/null || true
+for i in $(seq 1 60); do
+  err="$(mktemp /tmp/curl-err.XXXXXX)"
+  remote_no_auth=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 "$TUNNEL_URL/" 2>"$err" || true)
+  REMOTE_CURL_ERR="$(cat "$err" | tr '\n' ' ' | head -c 300)"
+  rm -f "$err"
+  remote_auth=$(curl -sS -o /tmp/dash.html -w '%{http_code}' --max-time 15 -u "atrium:$LAB_PASSWORD" "$TUNNEL_URL/" 2>/dev/null || true)
   if [ "$remote_no_auth" = "401" ] && [ "$remote_auth" = "200" ]; then break; fi
+  if [ $((i % 20)) -eq 0 ]; then
+    sudo dscacheutil -flushcache 2>/dev/null || true
+    sudo killall -HUP mDNSResponder 2>/dev/null || true
+  fi
   sleep 3
 done
+remote_via="direct"
 if [ "$remote_no_auth" != "401" ] || [ "$remote_auth" != "200" ]; then
-  echo "Tunnel nao respondeu como esperado (sem senha=$remote_no_auth com senha=$remote_auth)"
-  exit 1
+  DOH_JSON="$(curl -sS --max-time 15 "https://dns.google/resolve?name=$HOSTNAME&type=A" 2>/dev/null || true)"
+  DOH_IP="$(printf '%s' "$DOH_JSON" | python3 -c 'import sys,json; d=json.load(sys.stdin); a=[x.get("data") for x in d.get("Answer",[]) if x.get("type")==1]; print(a[0] if a else "")' 2>/dev/null || true)"
+  SOA_JSON="$(curl -sS --max-time 15 "https://cloudflare-dns.com/dns-query?name=$HOSTNAME&type=A" -H 'accept: application/dns-json' 2>/dev/null || true)"
+  echo "DoH google IP=$DOH_IP; cloudflare=$SOA_JSON" >> results/doh-debug.txt
+  if [ -n "$DOH_IP" ]; then
+    doh_no_auth=$(curl -sS --max-time 15 --resolve "$HOSTNAME:443:$DOH_IP" -o /dev/null -w '%{http_code}' "$TUNNEL_URL/" 2>> results/doh-debug.txt || true)
+    doh_auth=$(curl -sS --max-time 15 --resolve "$HOSTNAME:443:$DOH_IP" -u "atrium:$LAB_PASSWORD" -o /tmp/dash.html -w '%{http_code}' "$TUNNEL_URL/" 2>> results/doh-debug.txt || true)
+    echo "DoH curl no_auth=$doh_no_auth auth=$doh_auth" >> results/doh-debug.txt
+    if [ "$doh_no_auth" = "401" ] && [ "$doh_auth" = "200" ]; then
+      remote_no_auth="$doh_no_auth"
+      remote_auth="$doh_auth"
+      remote_via="doh-resolve"
+    fi
+  fi
+fi
+if [ "$remote_no_auth" != "401" ] || [ "$remote_auth" != "200" ]; then
+  fail "Tunnel nao respondeu como esperado (sem senha=$remote_no_auth com senha=$remote_auth; curl_err=$REMOTE_CURL_ERR)"
 fi
 
-remote_api="$(curl -sS --max-time 20 -o /tmp/devices_remote.json -w '%{http_code}' -u "atrium:$LAB_PASSWORD" -H "X-Simpod-Token: $TOKEN" "$TUNNEL_URL/api/devices" || true)"
+remote_api="$(curl_remote -sS --max-time 20 -o /tmp/devices_remote.json -w '%{http_code}' -u "atrium:$LAB_PASSWORD" -H "X-Simpod-Token: $TOKEN" "$TUNNEL_URL/api/devices" || true)"
 if [ "$remote_api" = "200" ] && grep -q "$DEV" /tmp/devices_remote.json; then devices_contains_udid="yes"; else devices_contains_udid="no"; fi
 
-remote_shot="$(curl -sS --max-time 30 -o results/simpod-api-screenshot.png -w '%{http_code}' -u "atrium:$LAB_PASSWORD" -H "X-Simpod-Token: $TOKEN" "$TUNNEL_URL/api/device/$DEV/screenshot" || true)"
+remote_shot="$(curl_remote -sS --max-time 30 -o results/simpod-api-screenshot.png -w '%{http_code}' -u "atrium:$LAB_PASSWORD" -H "X-Simpod-Token: $TOKEN" "$TUNNEL_URL/api/device/$DEV/screenshot" || true)"
 shot_bytes=0
 if [ -f results/simpod-api-screenshot.png ]; then shot_bytes="$(wc -c < results/simpod-api-screenshot.png | tr -d ' ')"; fi
 
@@ -229,6 +280,7 @@ if [ -f results/simpod-api-screenshot.png ]; then shot_bytes="$(wc -c < results/
   echo "local_http_no_auth=$local_no_auth (expected 401)"
   echo "local_http_with_auth=$local_auth (expected 200)"
   echo "sim_http=$sim_http (expected 200)"
+  echo "remote_via=$remote_via"
   echo "remote_http_no_auth=$remote_no_auth (expected 401)"
   echo "remote_http_with_auth=$remote_auth (expected 200)"
   echo "remote_dashboard_bytes=$(wc -c < /tmp/dash.html | tr -d ' ')"
@@ -248,7 +300,7 @@ if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
     echo "- **Usuário:** \`atrium\`"
     echo "- **Senha:** secret \`LAB_PASSWORD\` do repositório"
     echo "- **Simulador:** \`$DEV\` (iPhone, iOS 26.2)"
-    echo "- **Prova:** sem senha HTTP \`$remote_no_auth\` (401 esperado); com senha HTTP \`$remote_auth\` (200 esperado); API devices HTTP \`$remote_api\`; screenshot API HTTP \`$remote_shot\` ($shot_bytes bytes)."
+    echo "- **Prova:** via $remote_via; sem senha HTTP \`$remote_no_auth\` (401 esperado); com senha HTTP \`$remote_auth\` (200 esperado); API devices HTTP \`$remote_api\`; screenshot API HTTP \`$remote_shot\` ($shot_bytes bytes)."
     echo "- **Tempo:** fica no ar por ${DURATION_MINUTES} min a partir de agora; o job encerra sozinho."
     echo "- **Simpod:** $SIMPOD_VERSION · **Xcode:** $XCODE_DEV"
   } >> "$GITHUB_STEP_SUMMARY"
