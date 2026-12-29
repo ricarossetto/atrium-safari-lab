@@ -152,9 +152,10 @@ echo "Simpod local API OK (device attached)"
 
 # 4. Caddy reverse proxy with HTTP Basic Auth in front of Simpod (WebSockets included).
 CADDY_ARCH="$(uname -m)"
+CADDY_VER="2.11.9"
 if [ "$CADDY_ARCH" = "arm64" ]; then CADDY_TAG="mac_arm64"; else CADDY_TAG="mac_amd64"; fi
-CADDY_URL="$(curl -fsSL https://api.github.com/repos/caddyserver/caddy/releases/latest | python3 -c 'import sys,json; d=json.load(sys.stdin); print(next(a["browser_download_url"] for a in d["assets"] if a["name"].endswith("'"$CADDY_TAG"'.tar.gz") and not a["name"].endswith(".sig")))')"
-curl -fsSL -o "$LOG_DIR/caddy.tar.gz" "$CADDY_URL"
+CADDY_URL="https://github.com/caddyserver/caddy/releases/download/v${CADDY_VER}/caddy_${CADDY_VER}_${CADDY_TAG}.tar.gz"
+curl -fsSL --retry 3 -o "$LOG_DIR/caddy.tar.gz" "$CADDY_URL"
 tar -xzf "$LOG_DIR/caddy.tar.gz" -C "$LOG_DIR" caddy
 chmod +x "$LOG_DIR/caddy"
 xattr -dr com.apple.quarantine "$LOG_DIR/caddy" 2>/dev/null || true
